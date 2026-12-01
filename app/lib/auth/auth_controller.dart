@@ -6,6 +6,7 @@ import '../api/api_errors.dart';
 import '../api/cookie_jar.dart';
 import '../api/inertia.dart';
 import '../api/qolab_api.dart';
+import '../chat/chat_controller.dart' show ChatListController;
 import 'session_store.dart';
 
 enum AuthStatus { unknown, restoring, signedOut, signingIn, signedIn, offline }
@@ -87,9 +88,11 @@ class AuthController extends ChangeNotifier {
         if (e.kind == ApiErrorKind.network || e.kind == ApiErrorKind.timeout) {
           status = AuthStatus.offline; // keep stored session, offer retry
         } else {
-          // Expired/invalid — clear and show Login.
+          // Expired/invalid — clear and show Login. Chat caches keyed by
+          // this [api] instance must go too (same leak as logout()).
           await store.clear();
           api.cookies.clear();
+          ChatListController.clearSessionCaches(api);
           user = null;
           status = AuthStatus.signedOut;
         }
@@ -137,6 +140,10 @@ class AuthController extends ChangeNotifier {
     // ---- Local cleanup (must fully succeed before reporting signedOut).
     await store.clear();
     api.cookies.clear();
+    // Chat caches are keyed by this same [api] instance — drop them so the
+    // next signed-in user never sees the previous user's cached chat index,
+    // conversation details, or message bodies (cross-user leak fix).
+    ChatListController.clearSessionCaches(api);
     user = null;
     status = AuthStatus.signedOut;
     notifyListeners();

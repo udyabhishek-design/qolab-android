@@ -87,6 +87,20 @@ class ChatListController extends ChangeNotifier {
   static final Expando<ChatIndex> _indexCache = Expando<ChatIndex>();
   late Section<ChatIndex> index = _indexCache[api] != null ? Section<ChatIndex>.loaded(_indexCache[api]) : Section<ChatIndex>.loading();
 
+  /// Clears every chat cache associated with [api] (chat index,
+  /// conversation details, cached message bodies).
+  ///
+  /// Called on the signedOut transition (explicit logout and session
+  /// expiry). The caches are keyed by the app-wide QolabApi instance, so
+  /// without this a user B logging in on the same app instance would see
+  /// user A's cached chat list and message bodies until fresh data loads
+  /// (cross-user leak — regression test: chat_cache_isolation_test.dart).
+  static void clearSessionCaches(QolabApi api) {
+    _indexCache[api] = null;
+    ConversationController._detailCache[api] = null;
+    ConversationController._msgCache[api] = null;
+  }
+
   /// Unread counts keyed by channel id — independent of [index]; failure
   /// leaves the map null (never fabricated).
   Map<int, int>? unread;
